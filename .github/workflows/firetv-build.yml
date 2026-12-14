@@ -1,0 +1,47 @@
+name: Fire TV build (PR 86)
+
+on:
+  push:
+    branches:
+      - "firetv-pr86"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "zulu"
+          java-version: "21"
+          cache: "gradle"
+
+      - name: Create signing key
+        run: |
+          PW=$(openssl rand -hex 16)
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/firetv.jks" -alias firetv \
+            -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$PW" -keypass "$PW" -dname "CN=FireTV self-build"
+          {
+            echo "storeFile=$RUNNER_TEMP/firetv.jks"
+            echo "storePassword=$PW"
+            echo "keyAlias=firetv"
+            echo "keyPassword=$PW"
+          } > local.properties
+
+      - name: Build
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --stacktrace
+          rm local.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: airplay-firetv-pr86
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 14
