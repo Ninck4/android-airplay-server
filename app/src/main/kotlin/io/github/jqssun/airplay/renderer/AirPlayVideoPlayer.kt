@@ -55,7 +55,10 @@ class AirPlayVideoPlayer(private val context: Context) {
             return DefaultMediaSourceFactory(context)
         }
         val http = OkHttpDataSource.Factory(mediaHttp)
-            .setUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1")
+            // Identify as an Apple TV's media stack, as a real AirPlay receiver does: some CDNs serve
+            // HLS playlists to any client but return 404 for media segments unless the User-Agent is
+            // AppleCoreMedia on Apple TV (verified: Safari/iPhone UA -> 404, Apple TV UA -> 206).
+            .setUserAgent("AppleCoreMedia/1.0.0.21J354 (Apple TV; U; CPU OS 17_0 like Mac OS X; de_de)")
         return DefaultMediaSourceFactory(context)
             .setDataSourceFactory(DefaultDataSource.Factory(context, http))
     }

@@ -20,12 +20,22 @@ jobs:
           java-version: "21"
           cache: "gradle"
 
-      - name: Create signing key
+      - name: Signing key (persistent from secrets, else throwaway)
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          PW=$(openssl rand -hex 16)
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/firetv.jks" -alias firetv \
-            -keyalg RSA -keysize 4096 -validity 10000 \
-            -storepass "$PW" -keypass "$PW" -dname "CN=FireTV self-build"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/firetv.jks"
+            PW="$KS_PW"
+            echo "Using persistent signing key"
+          else
+            PW=$(openssl rand -hex 16)
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/firetv.jks" -alias firetv \
+              -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$PW" -keypass "$PW" -dname "CN=FireTV self-build"
+            echo "::warning::No signing secrets set, using a throwaway key"
+          fi
           {
             echo "storeFile=$RUNNER_TEMP/firetv.jks"
             echo "storePassword=$PW"
